@@ -1242,6 +1242,11 @@
     });
   }
 
+  // Выполненные разовые задачи доступны в базе, но не загромождают календарь.
+  function getVisibleDateTasks(dateStr) {
+    return getDateTasks(dateStr).filter(t => t.isRecurring || !t.done);
+  }
+
   function resetRepeat() {
     selRepeat = 'none';
     document.querySelectorAll('.rep-btn').forEach(b =>
@@ -1432,7 +1437,7 @@
       const wd = cellDate.getDay();
       if (wd === 0 || wd === 6) cell.classList.add('weekend');
 
-      const dayTasks = getDateTasks(dateStr);
+      const dayTasks = getVisibleDateTasks(dateStr);
       if (dayTasks.length) {
         const ct = document.createElement('div');
         ct.className = 'cell-tasks';
@@ -1780,7 +1785,7 @@
     const date = new Date(y, m-1, d);
     title.textContent = DAYS[date.getDay()] + ', ' + d + ' ' + MONTHS_GEN[m-1];
 
-    const dayTasks = getDateTasks(panelDate);
+    const dayTasks = getVisibleDateTasks(panelDate);
 
     list.innerHTML = '';
 
