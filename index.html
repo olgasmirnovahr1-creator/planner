@@ -990,6 +990,24 @@
       .base-dialog { padding: 16px; }
       .base-form .base-form-grid { grid-template-columns: 1fr; }
     }
+    .date-notice { grid-column: 1 / -1; border: 1px solid #ecddb7; background: #fff7e5; color: #795b21; border-radius: 10px; padding: 10px 14px; display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 13px; }
+    .date-notice button { flex-shrink: 0; }
+    .date-sync { font-size: 12px; color: #817d74; margin-bottom: 14px; }
+    .date-sync.error { color: #ad5353; }
+    .date-row { grid-template-columns: minmax(160px, 1.5fr) minmax(130px, 1fr) minmax(115px, .8fr) auto; }
+    .date-row .base-actions { flex-wrap: wrap; }
+    .date-upcoming { border-left: 3px solid #d8b76b; }
+    .date-expired { border-left: 3px solid #d97272; }
+    .date-archived { opacity: .72; }
+    .dates-count { font-size: 11px; color: #a64848; margin-left: 4px; }
+    .date-form-error { font-size: 12px; color: #ad5353; line-height: 1.4; }
+    .date-row button:disabled, #dateAdd:disabled { opacity: .5; cursor: not-allowed; }
+    @media (max-width: 800px) {
+      .date-row { grid-template-columns: minmax(0, 1fr) auto; }
+      .date-row .base-actions { flex-wrap: nowrap; }
+      .view-tab { padding: 9px 11px; white-space: nowrap; }
+      .date-notice { flex-wrap: wrap; }
+    }
   </style>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
@@ -1001,10 +1019,12 @@
     <nav class="view-nav" aria-label="Разделы планера">
       <button type="button" class="view-tab active" id="viewCalendar" aria-pressed="true">Календарь</button>
       <button type="button" class="view-tab" id="viewBase" aria-pressed="false">База задач</button>
+      <button type="button" class="view-tab" id="viewDates" aria-pressed="false">Даты<span class="dates-count" id="datesCount" hidden></span></button>
     </nav>
     <span id="baseSync" class="base-sync" role="status">Синхронизация…</span>
   </div>
 
+  <div class="date-notice" id="dateNotice" hidden><span id="dateNoticeText"></span><button class="base-secondary" type="button" id="dateNoticeOpen">Открыть даты</button></div>
   <div class="calendar">
     <div class="cal-header">
       <div class="cal-nav">
@@ -1109,6 +1129,37 @@
     <div class="base-list" id="baseList"></div>
   </section>
 
+  <section class="task-base" id="datesBase" hidden aria-labelledby="datesHeading">
+    <div class="base-heading">
+      <h1 id="datesHeading">Даты</h1>
+      <button type="button" class="add-btn" id="dateAdd" disabled>＋ Дата</button>
+    </div>
+    <div id="dateSync" class="date-sync" role="status">Синхронизация дат…</div>
+    <div class="base-filters" id="dateFilters" aria-label="Фильтр дат"></div>
+    <div class="base-tools">
+      <input type="search" id="dateSearch" placeholder="Поиск по датам…" aria-label="Поиск по датам">
+      <select id="dateCategoryFilter" aria-label="Категория дат"><option value="">Все категории</option></select>
+    </div>
+    <div class="base-list" id="dateList"></div>
+  </section>
+  <dialog class="base-dialog" id="dateDialog" aria-labelledby="dateDialogTitle">
+    <h2 id="dateDialogTitle">Новая дата</h2>
+    <form class="base-form" id="dateForm">
+      <label>Название<input type="text" id="dateTitle" maxlength="120" required placeholder="Например, подписка или банковская карта"></label>
+      <label>Категория<select id="dateCategory"><option>Подписки</option><option>Карты</option><option>Документы</option><option>Договоры</option><option>Домен и хостинг</option><option>Страхование</option><option>Другое</option></select></label>
+      <div class="base-form-grid">
+        <label>Действует до<input type="date" id="dateExpiry" required></label>
+        <label>Предупредить за (дней)<input type="number" id="dateLead" min="0" max="365" step="1" value="30" required></label>
+      </div>
+      <label>Заметка<textarea id="dateNotes" maxlength="1000" placeholder="Например, условия продления; не вводи номера карт и пароли"></textarea></label>
+      <div class="base-form-note">«В план» добавляет задачу на дату предупреждения, со сроком окончания действия. Для push-напоминания отдельно настрой уведомление в ChatGPT.</div>
+      <p class="date-form-error" id="dateFormError" role="alert" hidden></p>
+      <div class="base-form-actions">
+        <button class="base-delete" type="button" id="dateArchive" hidden>В архив</button>
+        <div class="base-form-buttons"><button class="base-secondary" type="button" id="dateCancel">Отмена</button><button class="add-btn" id="dateSave" type="submit">Сохранить</button></div>
+      </div>
+    </form>
+  </dialog>
   <dialog class="base-dialog" id="baseDialog" aria-labelledby="baseDialogTitle">
     <h2 id="baseDialogTitle">Новая задача</h2>
     <form class="base-form" id="baseForm">
@@ -1149,8 +1200,10 @@
   });
   const db = firebase.firestore();
   const plannerDoc = db.collection('planner').doc('shared');
+  const datesDoc = db.collection('planner').doc('dates');
 
   let syncTimer = null;
+  let taskCloudReady = false;
   function scheduleSync() {
     clearTimeout(syncTimer);
     setSyncStatus('Сохранение…');
@@ -1279,6 +1332,7 @@
     renderEvList();
     renderInbox();
     renderTaskBase();
+    renderDates();
   }
 
   function renderInbox() {
@@ -2122,17 +2176,22 @@
     return d + '.' + m + '.' + y;
   }
   function showPlannerView(showBase) {
-    baseView = showBase;
-    baseEl('taskBase').hidden = !showBase;
-    document.querySelector('.calendar').hidden = showBase;
-    document.querySelector('.inbox').hidden = showBase;
-    for (const [id, active] of [['viewCalendar', !showBase], ['viewBase', showBase]]) {
+    baseView = showBase === true;
+    datesView = showBase === 'dates';
+    baseEl('taskBase').hidden = !baseView;
+    baseEl('datesBase').hidden = !datesView;
+    const calendarView = !baseView && !datesView;
+    document.querySelector('.calendar').hidden = !calendarView;
+    document.querySelector('.inbox').hidden = !calendarView;
+    for (const [id, active] of [['viewCalendar', calendarView], ['viewBase', baseView], ['viewDates', datesView]]) {
       const btn = baseEl(id);
       btn.classList.toggle('active', active);
       btn.setAttribute('aria-pressed', String(active));
     }
-    if (showBase) renderTaskBase();
+    if (baseView) renderTaskBase();
+    else if (datesView) renderDates();
     else renderAll();
+    renderDateNotice();
   }
   function baseRecord(kind, id) {
     const records = kind === 'task' ? tasks : kind === 'inbox' ? inboxTasks : recurringTasks;
@@ -2335,13 +2394,194 @@
   baseEl('baseCategoryFilter').addEventListener('change', renderTaskBase);
   baseEl('basePriorityFilter').addEventListener('change', renderTaskBase);
 
+  // ── Register of expiration dates (separate cloud document) ──
+  let datesView = false, dateFilter = 'active', dateEditing = null;
+  let dateRecords = [];
+  let datesReady = false, datesSaving = false;
+  try { const cachedDates = JSON.parse(localStorage.getItem('planner_dates') || '[]'); if (Array.isArray(cachedDates)) dateRecords = cachedDates; } catch (_) {}
+  const validDate = d => /^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(Date.parse(d));
+  const daysBetween = (a,b) => Math.round((Date.parse(b + 'T00:00:00Z') - Date.parse(a + 'T00:00:00Z')) / 86400000);
+  function reminderDate(record) {
+    const d = new Date(record.expiry + 'T00:00:00Z');
+    d.setUTCDate(d.getUTCDate() - record.lead);
+    return d.toISOString().slice(0,10);
+  }
+  function dateAlert(record) { return !record.archived && reminderDate(record) <= todayStr(); }
+  function renderDateNotice() {
+    const count = dateRecords.filter(dateAlert).length;
+    const badge = baseEl('datesCount');
+    badge.hidden = !count; badge.textContent = count ? String(count) : '';
+    const notice = baseEl('dateNotice');
+    notice.hidden = !count || datesView;
+    baseEl('dateNoticeText').textContent = count ? 'Даты: требуют внимания — ' + count + '. Проверь сроки действия и необходимость продления.' : '';
+  }
+  function dateStatus(message, error = false) {
+    const el = baseEl('dateSync');
+    el.textContent = message; el.classList.toggle('error', error);
+  }
+  function dateTask(record) {
+    return [...tasks, ...inboxTasks].find(t => t.expiryRecordId === record.id && !t.done)
+      || [...tasks, ...inboxTasks].find(t => t.expiryRecordId === record.id && t.dueDate === record.expiry);
+  }
+  function dateTaskTitle(record) { return 'Проверить срок действия — ' + record.title; }
+  function datePlanDate(record) { const planned = reminderDate(record); return planned < todayStr() ? todayStr() : planned; }
+  function dateTaskIsCurrent(t, record) {
+    return t && t.dueDate === record.expiry && t.title === dateTaskTitle(record) && Number(t.expiryLead) === record.lead;
+  }
+  function planDateRecord(record) {
+    if (!taskCloudReady || !datesReady || datesSaving || record.archived) return;
+    const existing = dateTask(record);
+    if (dateTaskIsCurrent(existing, record)) return;
+    const title = dateTaskTitle(record);
+    const duplicate = [...tasks, ...inboxTasks].find(t => !t.done && (!existing || t.id !== existing.id) && norm(t.title) === norm(title) && t.dueDate === record.expiry);
+    if (duplicate) { alert('Такая задача уже есть в базе. Новую не добавляю.'); return; }
+    let target = existing && !existing.done ? existing : {id: makeId(), done: false};
+    const foundInInbox = inboxTasks.some(t=>t.id===target.id);
+    if (foundInInbox) inboxTasks = inboxTasks.filter(t => t.id !== target.id);
+    if (!tasks.some(t=>t.id===target.id)) tasks.push(target);
+    Object.assign(target, {title, category: record.category, date: datePlanDate(record), dueDate: record.expiry, priority: 'normal', expiryRecordId: record.id, expiryLead: record.lead});
+    delete target.order;
+    localStorage.setItem('planner_inbox', JSON.stringify(inboxTasks));
+    save(); renderAll();
+  }
+  function renderDates() {
+    renderDateNotice();
+    if (!datesView) return;
+    const canEdit = datesReady && !datesSaving;
+    baseEl('dateAdd').disabled = !canEdit;
+    const filterBox = baseEl('dateFilters');
+    const filters = [
+      ['active', 'Действующие', r => !r.archived && r.expiry >= todayStr()],
+      ['attention', 'Требуют внимания', dateAlert],
+      ['expired', 'Истекли', r => !r.archived && r.expiry < todayStr()],
+      ['all', 'Все', r => !r.archived],
+      ['archive', 'Архив', r => r.archived]
+    ];
+    filterBox.replaceChildren();
+    for (const [key,label,test] of filters) {
+      const btn = document.createElement('button'); btn.type = 'button';
+      btn.className = 'base-filter' + (dateFilter === key ? ' active' : '');
+      btn.setAttribute('aria-pressed', String(dateFilter === key)); btn.textContent = label;
+      const n = document.createElement('span'); n.textContent = dateRecords.filter(test).length;
+      btn.appendChild(n); btn.addEventListener('click', () => { dateFilter = key; renderDates(); }); filterBox.appendChild(btn);
+    }
+    const sel = baseEl('dateCategoryFilter'), previousCategory = sel.value;
+    const cats = [...new Set(dateRecords.map(r=>r.category).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ru'));
+    sel.replaceChildren(new Option('Все категории','')); cats.forEach(c => sel.add(new Option(c,c)));
+    if (cats.includes(previousCategory)) sel.value = previousCategory;
+    const query = norm(baseEl('dateSearch').value);
+    const rows = dateRecords.filter(filters.find(f=>f[0]===dateFilter)[2]).filter(r=>!sel.value || r.category === sel.value)
+      .filter(r=>!query || norm([r.title,r.category,r.notes].join(' ')).includes(query))
+      .sort((a,b)=>a.expiry.localeCompare(b.expiry) || a.title.localeCompare(b.title,'ru'));
+    const list = baseEl('dateList'); list.replaceChildren();
+    if (!rows.length) {
+      const empty = document.createElement('div'); empty.className = 'base-empty'; empty.textContent = 'В этом разделе пока нет дат.'; list.appendChild(empty); return;
+    }
+    for (const r of rows) {
+      const left = daysBetween(todayStr(),r.expiry);
+      const item = document.createElement('article');
+      item.className = 'base-row date-row' + (r.archived ? ' date-archived' : left < 0 ? ' date-expired' : dateAlert(r) ? ' date-upcoming' : '');
+      const main = document.createElement('div'); main.className = 'base-main';
+      const body = document.createElement('div'); body.className='base-text';
+      const title = document.createElement('div'); title.className='base-title'; title.textContent=r.title;
+      const meta=document.createElement('div'); meta.className='base-meta'; meta.textContent=[r.category,r.notes].filter(Boolean).join(' · ');
+      body.append(title,meta); main.appendChild(body);
+      const dates=document.createElement('div');
+      for (const [label,value] of [['Действует до',baseFmt(r.expiry)],['Предупреждение',baseFmt(reminderDate(r))]]) {
+        const el=document.createElement('div'); el.className='base-date';
+        const strong=document.createElement('strong'); strong.textContent=value; el.append(label+': ',strong); dates.appendChild(el);
+      }
+      const flags=document.createElement('div'); flags.className='base-flags';
+      const pill=document.createElement('span'); pill.className='base-tag ' + (r.archived?'':left<=0?'high':dateAlert(r)?'waiting':'good');
+      pill.textContent=r.archived?'Архив':left<0?'Истекло '+(-left)+' дн. назад':left===0?'Истекает сегодня':'Осталось '+left+' дн.';
+      flags.appendChild(pill);
+      const actions=document.createElement('div'); actions.className='base-actions';
+      if (!r.archived) {
+        const linked=dateTask(r), current=dateTaskIsCurrent(linked,r);
+        const plan=document.createElement('button'); plan.type='button'; plan.className='base-action';
+        plan.textContent=current ? (linked.done?'Задача выполнена':'В плане') : linked && !linked.done ? 'Обновить план' : 'В план';
+        plan.setAttribute('aria-label', plan.textContent + ': ' + r.title);
+        plan.disabled=!canEdit || !taskCloudReady || current;
+        plan.addEventListener('click', ()=>planDateRecord(r)); actions.appendChild(plan);
+      }
+      const edit=document.createElement('button'); edit.type='button'; edit.className='base-action'; edit.textContent='Изменить';
+      edit.setAttribute('aria-label','Изменить дату: '+r.title); edit.disabled=!canEdit; edit.addEventListener('click',()=>openDateEditor(r)); actions.appendChild(edit);
+      item.append(main,dates,flags,actions); list.appendChild(item);
+    }
+  }
+  function openDateEditor(record = null) {
+    if (!datesReady || datesSaving) return;
+    dateEditing=record ? record.id : null;
+    baseEl('dateDialogTitle').textContent=record?'Редактировать дату':'Новая дата';
+    baseEl('dateTitle').value=record?.title||'';
+    baseEl('dateCategory').value=record?.category||'Подписки';
+    baseEl('dateExpiry').value=record?.expiry||'';
+    baseEl('dateLead').value=record?.lead??30;
+    baseEl('dateNotes').value=record?.notes||'';
+    baseEl('dateArchive').hidden=!record; baseEl('dateArchive').textContent=record?.archived?'Вернуть из архива':'В архив';
+    baseEl('dateFormError').hidden=true;
+    baseEl('dateDialog').showModal(); baseEl('dateTitle').focus();
+  }
+  async function writeDates(next) {
+    if (!datesReady || datesSaving) return false;
+    datesSaving=true; dateStatus('Сохранение дат…'); renderDates();
+    try {
+      await datesDoc.set({dates:next},{merge:true});
+      dateRecords=next; localStorage.setItem('planner_dates',JSON.stringify(dateRecords));
+      dateStatus('Даты сохранены в облаке'); return true;
+    } catch(e) { console.error('Dates sync error:',e); dateStatus('Не удалось сохранить даты в облаке',true); return false; }
+    finally { datesSaving=false; renderDates(); }
+  }
+  baseEl('dateForm').addEventListener('submit',async e=>{
+    e.preventDefault();
+    const title=clean(baseEl('dateTitle').value), expiry=baseEl('dateExpiry').value;
+    const lead=Number(baseEl('dateLead').value);
+    const error=baseEl('dateFormError'); error.hidden=true;
+    const previous=dateEditing?dateRecords.find(r=>r.id===dateEditing):null;
+    if (!title || !validDate(expiry) || !Number.isInteger(lead) || lead<0 || lead>365) return;
+    if (dateEditing && !previous) { error.textContent='Запись уже изменена на другом устройстве.'; error.hidden=false; return; }
+    if (dateRecords.some(r=>r.id!==dateEditing&&!r.archived&&norm(r.title)===norm(title))) { error.textContent='Активная запись с таким названием уже есть. Измени её или укажи другое название.'; error.hidden=false; return; }
+    const record={...(previous||{id:makeId(),archived:false}),title,expiry,lead,category:baseEl('dateCategory').value,notes:clean(baseEl('dateNotes').value)};
+    const next=previous?dateRecords.map(r=>r.id===record.id?record:r):[...dateRecords,record];
+    baseEl('dateSave').disabled=true; baseEl('dateArchive').disabled=true;
+    const ok=await writeDates(next);
+    baseEl('dateSave').disabled=false; baseEl('dateArchive').disabled=false;
+    if (ok) { dateFilter=record.archived?'archive':record.expiry<todayStr()?'expired':'active'; baseEl('dateDialog').close(); dateEditing=null; renderDates(); }
+    else { error.textContent='Запись не сохранена. Проверь соединение и повтори.'; error.hidden=false; }
+  });
+  baseEl('dateArchive').addEventListener('click',async()=>{
+    const r=dateRecords.find(x=>x.id===dateEditing); if (!r) return;
+    if (!r.archived && !confirm('Переместить дату в архив? Связанную задачу в календаре можно закрыть отдельно.')) return;
+    if (r.archived && dateRecords.some(x=>x.id!==r.id&&!x.archived&&norm(x.title)===norm(r.title))) { alert('Активная запись с таким названием уже есть.'); return; }
+    baseEl('dateSave').disabled=true; baseEl('dateArchive').disabled=true;
+    const ok=await writeDates(dateRecords.map(x=>x.id===r.id?{...x,archived:!r.archived}:x));
+    baseEl('dateSave').disabled=false; baseEl('dateArchive').disabled=false;
+    if(ok){baseEl('dateDialog').close();dateEditing=null;renderDates();}
+  });
+  baseEl('dateCancel').addEventListener('click',()=>{if(!datesSaving)baseEl('dateDialog').close();});
+  baseEl('dateDialog').addEventListener('cancel',e=>{if(datesSaving)e.preventDefault();});
+  baseEl('dateDialog').addEventListener('close',()=>{dateEditing=null;});
+  baseEl('dateAdd').addEventListener('click',()=>openDateEditor());
+  baseEl('viewDates').addEventListener('click',()=>showPlannerView('dates'));
+  baseEl('dateNoticeOpen').addEventListener('click',()=>{dateFilter='attention';showPlannerView('dates');});
+  baseEl('dateSearch').addEventListener('input',renderDates);
+  baseEl('dateCategoryFilter').addEventListener('change',renderDates);
+  datesDoc.onSnapshot({includeMetadataChanges:true},snap=>{
+    if(snap.metadata.hasPendingWrites || datesSaving) return;
+    if (!snap.metadata.fromCache) { datesReady=true; dateStatus('Даты синхронизированы'); }
+    else { dateStatus('Локальная копия дат — ожидаю облако'); if(!datesReady){ renderDates(); return; } }
+    const loaded=snap.exists?snap.data().dates:[];
+    dateRecords=Array.isArray(loaded)?loaded.filter(r=>r&&typeof r.title==='string'&&validDate(r.expiry)&&Number.isInteger(r.lead)&&r.lead>=0&&r.lead<=365):[];
+    localStorage.setItem('planner_dates',JSON.stringify(dateRecords)); renderDates();
+  },e=>{console.error('Dates read error:',e); datesReady=false; dateStatus('Нет доступа к облачной базе дат',true); renderDates();});
+
   // Select today on load
   selected = todayStr();
 
   // Firestore: загрузка и real-time синхронизация
   plannerDoc.onSnapshot({ includeMetadataChanges: true }, snap => {
     if (snap.metadata.hasPendingWrites || syncTimer) return; // не перезаписываем ещё не отправленные изменения
-    if (!snap.metadata.fromCache) setSyncStatus(snap.exists ? 'Синхронизировано' : 'Облачная база пуста');
+    if (!snap.metadata.fromCache) { taskCloudReady=true; setSyncStatus(snap.exists ? 'Синхронизировано' : 'Облачная база пуста'); }
     else setSyncStatus('Локальные данные — ожидаю облако');
     if (!snap.exists) return;
     const d = snap.data();
@@ -2357,6 +2597,7 @@
     localStorage.setItem('planner_inbox',      JSON.stringify(inboxTasks));
     renderAll();
   }, e => {
+    taskCloudReady=false;
     console.error('Firestore read error:', e);
     setSyncStatus('Нет доступа к облаку — локальные данные', true);
   });
