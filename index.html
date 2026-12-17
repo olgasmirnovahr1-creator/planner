@@ -894,6 +894,102 @@
       /* Задачи в панели — в одну колонку */
       .tasks { grid-template-columns: 1fr; }
     }
+    /* Unified task register */
+    [hidden] { display: none !important; }
+    .view-nav {
+      grid-column: 1 / -1;
+      display: flex; gap: 5px; align-items: center;
+      width: fit-content; padding: 4px; border-radius: 11px;
+      background: #eae7e0;
+    }
+    .view-tab, .base-filter {
+      font: inherit; font-size: 13px; font-weight: 600; border: 0;
+      cursor: pointer; border-radius: 8px; color: #77736b; background: transparent;
+      padding: 9px 16px;
+    }
+    .view-tab.active { background: #fff; color: #222; box-shadow: 0 1px 3px #0000000c; }
+    .task-base {
+      grid-column: 1 / -1; background: #fff; border-radius: 18px;
+      padding: 22px; box-shadow: 0 1px 4px #00000010, 0 0 0 1px #00000009;
+      min-width: 0;
+    }
+    .base-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 16px; }
+    .base-heading h1 { font-size: 23px; font-weight: 700; letter-spacing: -.4px; }
+    .base-filters { display: flex; flex-wrap: wrap; gap: 6px; padding-bottom: 14px; }
+    .base-filter { background: #f5f3ef; padding: 8px 11px; }
+    .base-filter.active { color: #fff; background: #222; }
+    .base-filter span { font-size: 11px; opacity: .75; margin-left: 4px; }
+    .base-tools { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+    .base-tools input { flex: 1 1 220px; min-width: 0; }
+    .base-tools select { flex: 0 1 190px; }
+    .base-tools input, .base-tools select, .base-form input, .base-form select, .base-form textarea {
+      width: 100%; background: #faf9f6; border: 1.5px solid #e8e6e0;
+      border-radius: 8px; color: #222; font: inherit; font-size: 13px; padding: 9px 10px;
+    }
+    .base-tools input:focus, .base-tools select:focus, .base-form :is(input,select,textarea):focus {
+      outline: 2px solid #c8c4b7; outline-offset: 1px;
+    }
+    .base-list { display: flex; flex-direction: column; gap: 5px; }
+    .base-row {
+      display: grid; grid-template-columns: minmax(170px, 2fr) minmax(135px, 1fr) minmax(120px, .8fr) auto;
+      align-items: center; gap: 14px; padding: 11px 12px; border-radius: 10px; background: #faf9f6;
+      border: 1px solid #efede7;
+    }
+    .base-row.is-done { background: #f5faf5; border-color: #e3ede3; }
+    .base-row.is-overdue { border-left: 3px solid #d97272; }
+    .base-main { min-width: 0; display: flex; align-items: flex-start; gap: 9px; }
+    .base-check { flex: 0 0 18px; width: 18px; height: 18px; margin-top: 2px; accent-color: #72a972; cursor: pointer; }
+    .base-text { min-width: 0; }
+    .base-title { font-size: 14px; font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; }
+    .is-done .base-title { color: #739273; text-decoration: line-through; }
+    .base-meta, .base-date { font-size: 12px; color: #817d74; margin-top: 3px; line-height: 1.45; overflow-wrap: anywhere; }
+    .base-date strong { color: #49463f; font-weight: 600; }
+    .base-date.late strong { color: #ad5353; }
+    .base-flags { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
+    .base-tag { display: inline-flex; padding: 4px 7px; border-radius: 6px; background: #edeae3; color: #625e56; font-size: 11px; font-weight: 600; }
+    .base-tag.waiting { color: #8b6924; background: #f8ecd0; }
+    .base-tag.high { color: #a64848; background: #f8e2e2; }
+    .base-tag.good { color: #5e845e; background: #e7f2e7; }
+    .base-actions { display: flex; align-items: center; gap: 6px; justify-content: flex-end; }
+    .base-action, .base-secondary { font: inherit; font-size: 12px; color: #666; background: #fff; border: 1px solid #e8e6e0; border-radius: 7px; padding: 7px 10px; cursor: pointer; }
+    .base-action:hover, .base-secondary:hover { background: #f1eee8; color: #222; }
+    .base-empty { padding: 38px 12px; text-align: center; font-size: 14px; color: #918d84; }
+    .base-dialog {
+      width: min(520px, calc(100vw - 32px)); max-height: calc(100vh - 32px);
+      margin: auto; padding: 22px; border: 0; border-radius: 16px; overflow: auto;
+      color: #222; box-shadow: 0 12px 44px #0003;
+    }
+    .base-dialog::backdrop { background: #201e1980; }
+    .base-dialog h2 { font-size: 20px; margin-bottom: 16px; }
+    .base-form { display: flex; flex-direction: column; gap: 12px; }
+    .base-form label { display: flex; flex-direction: column; font-size: 12px; font-weight: 600; color: #6d695f; gap: 5px; min-width: 0; }
+    .base-form .base-form-grid { display: grid; gap: 12px; grid-template-columns: 1fr 1fr; }
+    .base-form textarea { resize: vertical; min-height: 65px; }
+    .base-form .base-check-label { flex-direction: row; align-items: center; }
+    .base-form .base-check-label input { width: 16px; height: 16px; accent-color: #222; }
+    .base-form-actions { display: flex; justify-content: space-between; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 3px; }
+    .base-form-buttons { display: flex; gap: 8px; margin-left: auto; }
+    .base-delete { color: #ad5353; border: 0; background: transparent; cursor: pointer; font: inherit; font-size: 12px; padding: 8px 0; }
+    .base-form-note { font-size: 11px; line-height: 1.5; color: #8b867d; }
+    .base-waiting-text { color: #a0782b; }
+    .base-sync { font-size: 11px; color: #88847c; margin-left: auto; padding: 2px 0; }
+    .base-sync.error { color: #ad5353; }
+    .base-toolbar { grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+    @media (max-width: 800px) {
+      .task-base { padding: 14px; }
+      .base-heading h1 { font-size: 20px; }
+      .base-row { grid-template-columns: minmax(0, 1fr) auto; gap: 7px 12px; }
+      .base-main { grid-column: 1 / -1; }
+      .base-date { grid-column: 1; }
+      .base-flags { grid-column: 1; grid-row: 3; }
+      .base-actions { grid-column: 2; grid-row: 2 / 4; flex-direction: column; align-items: stretch; }
+      .base-tools select { flex: 1 1 125px; }
+      .base-filter { font-size: 12px; padding: 7px 9px; }
+    }
+    @media (max-width: 420px) {
+      .base-dialog { padding: 16px; }
+      .base-form .base-form-grid { grid-template-columns: 1fr; }
+    }
   </style>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
@@ -901,6 +997,14 @@
 <body>
 
 <div class="app">
+  <div class="base-toolbar">
+    <nav class="view-nav" aria-label="Разделы планера">
+      <button type="button" class="view-tab active" id="viewCalendar" aria-pressed="true">Календарь</button>
+      <button type="button" class="view-tab" id="viewBase" aria-pressed="false">База задач</button>
+    </nav>
+    <span id="baseSync" class="base-sync" role="status">Синхронизация…</span>
+  </div>
+
   <div class="calendar">
     <div class="cal-header">
       <div class="cal-nav">
@@ -988,6 +1092,49 @@
     <div class="inbox-list" id="inboxList"></div>
   </div>
 
+  <section class="task-base" id="taskBase" hidden aria-labelledby="baseHeading">
+    <div class="base-heading">
+      <h1 id="baseHeading">База задач</h1>
+      <button type="button" class="add-btn" id="baseAdd">＋ Задача</button>
+    </div>
+    <div class="base-filters" id="baseFilters" aria-label="Фильтр задач"></div>
+    <div class="base-tools">
+      <input type="search" id="baseSearch" placeholder="Поиск по задачам…" aria-label="Поиск по задачам">
+      <select id="baseCategoryFilter" aria-label="Категория"><option value="">Все категории</option></select>
+      <select id="basePriorityFilter" aria-label="Приоритет">
+        <option value="">Все приоритеты</option><option value="high">Высокий</option>
+        <option value="normal">Обычный</option><option value="low">Низкий</option>
+      </select>
+    </div>
+    <div class="base-list" id="baseList"></div>
+  </section>
+
+  <dialog class="base-dialog" id="baseDialog" aria-labelledby="baseDialogTitle">
+    <h2 id="baseDialogTitle">Новая задача</h2>
+    <form class="base-form" id="baseForm">
+      <label>Задача<input type="text" id="baseTitle" maxlength="120" required placeholder="Что нужно сделать?"></label>
+      <label>Категория<input type="text" id="baseCategory" list="baseCategoryOptions" maxlength="60" placeholder="Например, Дом, Семья, Финансы"></label>
+      <datalist id="baseCategoryOptions"></datalist>
+      <div class="base-form-grid">
+        <label id="basePlanLabel">Дата в календаре<input type="date" id="basePlan"></label>
+        <label id="baseDueLabel">Обязательный срок<input type="date" id="baseDue"></label>
+      </div>
+      <div class="base-form-note" id="baseDateHint">Дата в календаре — когда планируешь выполнить. Обязательный срок не меняется при переносе дела.</div>
+      <div class="base-form-grid">
+        <label>Приоритет<select id="basePriority"><option value="normal">Обычный</option><option value="high">Высокий</option><option value="low">Низкий</option></select></label>
+        <label id="baseStateLabel">Статус<select id="baseState"><option value="active">Не завершена</option><option value="waiting">Ожидаю ответа</option><option value="done">Выполнена</option></select></label>
+      </div>
+      <label>Заметка<textarea id="baseNotes" maxlength="2000" placeholder="Детали, у кого ждём ответа…"></textarea></label>
+      <div class="base-form-actions">
+        <button type="button" class="base-delete" id="baseDelete" hidden>Удалить задачу</button>
+        <div class="base-form-buttons">
+          <button type="button" class="base-secondary" id="baseCancel">Отмена</button>
+          <button type="submit" class="add-btn">Сохранить</button>
+        </div>
+      </div>
+    </form>
+  </dialog>
+
 </div>
 
 <script>
@@ -1006,14 +1153,21 @@
   let syncTimer = null;
   function scheduleSync() {
     clearTimeout(syncTimer);
+    setSyncStatus('Сохранение…');
     syncTimer = setTimeout(() => {
+      syncTimer = null;
       plannerDoc.set({
         tasks,
         priorities,
         events: spanEvents,
         recurring: recurringTasks,
         inbox: inboxTasks
-      }).catch(e => console.error('Firestore sync error:', e));
+      }).then(() => {
+        if (!syncTimer) setSyncStatus('Сохранено в облаке');
+      }).catch(e => {
+        console.error('Firestore sync error:', e);
+        setSyncStatus('Сохранено только на этом устройстве', true);
+      });
     }, 600);
   }
   // ──────────────────────────────────────────────────────
@@ -1097,7 +1251,8 @@
   function isOverdue(t) {
     if (t.done) return false;
     const today = todayStr();
-    if (t.date < today) return true;
+    if (t.dueDate && t.dueDate < today) return true;
+    if (t.date && t.date < today) return true;
     if (t.date === today && t.time) {
       const now = new Date();
       const [h, m] = t.time.split(':').map(Number);
@@ -1118,16 +1273,18 @@
     loadPrioritySlots();
     renderEvList();
     renderInbox();
+    renderTaskBase();
   }
 
   function renderInbox() {
     const list = document.getElementById('inboxList');
     list.innerHTML = '';
-    if (!inboxTasks.length) {
+    const activeInbox = inboxTasks.filter(t => !t.done);
+    if (!activeInbox.length) {
       list.innerHTML = '<div class="inbox-empty">Пока пусто</div>';
       return;
     }
-    inboxTasks.forEach(t => {
+    activeInbox.forEach(t => {
       const item = document.createElement('div');
       item.className = 'inbox-item';
 
@@ -1282,7 +1439,7 @@
         dayTasks.forEach(t => {
           const chip = document.createElement('div');
           chip.className = 'cell-task ' + status(t) + (t.isRecurring ? ' recurring' : '');
-          chip.title = t.title;
+          chip.title = [t.title, t.dueDate ? 'Срок: ' + baseFmt(t.dueDate) : '', t.waiting ? 'Ожидаю ответа' : ''].filter(Boolean).join(' · ');
 
           const cb = document.createElement('div');
           cb.className = 'cell-cb';
@@ -1291,8 +1448,8 @@
             e.stopPropagation();
             if (t.isRecurring) {
               const rt = recurringTasks.find(r => r.id === t.rtId);
-              if (rt) { rt.done[t.date] = !rt.done[t.date]; saveRecurring(); }
-            } else { t.done = !t.done; save(); }
+              if (rt) { rt.done = rt.done || {}; rt.done[t.date] = !rt.done[t.date]; saveRecurring(); }
+            } else { t.done = !t.done; if (t.done) t.waiting = false; save(); }
             renderAll();
           });
 
@@ -1410,7 +1567,7 @@
                 if (!inboxTask) return;
                 inboxTasks = inboxTasks.filter(x => x.id !== raw.inboxId);
                 saveInbox();
-                dragged = { id: inboxTask.id, date: dateStr, title: inboxTask.title, done: inboxTask.done };
+                dragged = { ...inboxTask, date: dateStr };
                 tasks.push(dragged);
               } else {
                 dragged = tasks.find(x => x.id === raw.id);
@@ -1519,7 +1676,7 @@
           if (!inboxTask) return;
           inboxTasks = inboxTasks.filter(x => x.id !== raw.inboxId);
           saveInbox();
-          tasks.push({ id: inboxTask.id, date: dateStr, title: inboxTask.title, done: inboxTask.done });
+          tasks.push({ ...inboxTask, date: dateStr });
           save(); renderAll();
           return;
         }
@@ -1643,8 +1800,8 @@
       cb.addEventListener('click', () => {
         if (t.isRecurring) {
           const rt = recurringTasks.find(r => r.id === t.rtId);
-          if (rt) { rt.done[panelDate] = !rt.done[panelDate]; saveRecurring(); }
-        } else { t.done = !t.done; save(); }
+          if (rt) { rt.done = rt.done || {}; rt.done[panelDate] = !rt.done[panelDate]; saveRecurring(); }
+        } else { t.done = !t.done; if (t.done) t.waiting = false; save(); }
         renderAll();
       });
 
@@ -1768,8 +1925,9 @@
 
       const info = document.createElement('div');
       info.className = 'ev-info';
-      info.innerHTML = `<div class="ev-title">${ev.title}</div>
-        <div class="ev-dates-lbl">${formatD(ev.start)} — ${formatD(ev.end)}</div>`;
+      const evName = document.createElement('div'); evName.className = 'ev-title'; evName.textContent = ev.title;
+      const evDates = document.createElement('div'); evDates.className = 'ev-dates-lbl'; evDates.textContent = formatD(ev.start) + ' — ' + formatD(ev.end);
+      info.append(evName, evDates);
 
       const del = document.createElement('button');
       del.className = 'ev-del';
@@ -1885,18 +2043,302 @@
     if (!task) return;
     tasks = tasks.filter(x => x.id !== task.id);
     save();
-    inboxTasks.push({ id: task.id, title: task.title, done: task.done });
+    const undated = { ...task };
+    delete undated.date; delete undated.order; delete undated.time;
+    inboxTasks.push(undated);
     saveInbox();
     renderAll();
   });
+
+  // ── Единая база: те же массивы, что используются в календаре ──
+  let baseView = false;
+  let baseFilter = 'open';
+  let baseEditing = null;
+  const baseLabels = [
+    ['open', 'Все незавершённые'], ['due', 'Со сроком'], ['noDue', 'Без срока'],
+    ['noDate', 'Без даты'], ['waiting', 'Ожидаю ответа'], ['overdue', 'Просроченные'],
+    ['done', 'Выполненные']
+  ];
+  const repeatLabels = { daily: 'Ежедневно', weekly: 'Еженедельно', monthly: 'Ежемесячно' };
+  const baseEl = id => document.getElementById(id);
+  const clean = v => String(v || '').trim();
+  const norm = v => clean(v).toLocaleLowerCase('ru').replace(/\s+/g, ' ');
+  const makeId = () => Date.now() + Math.random().toString(36).slice(2);
+  function setSyncStatus(message, error = false) {
+    const el = baseEl('baseSync');
+    el.textContent = message;
+    el.classList.toggle('error', error);
+  }
+
+  function nextRepeatDate(rt) {
+    const today = todayStr();
+    const d = new Date((rt.startDate > today ? rt.startDate : today) + 'T12:00:00');
+    for (let i = 0; i < 370; i++, d.setDate(d.getDate() + 1)) {
+      const date = toStr(d);
+      if (recurApplies(rt, date) && !(rt.done && rt.done[date])) return date;
+    }
+    return rt.startDate || '';
+  }
+
+  function baseRows() {
+    const rows = [
+      ...tasks.map(t => ({ kind: 'task', record: t, date: t.date || '', done: !!t.done })),
+      ...inboxTasks.map(t => ({ kind: 'inbox', record: t, date: '', done: !!t.done }))
+    ];
+    recurringTasks.forEach(rt => {
+      rows.push({ kind: 'repeat', record: rt, date: nextRepeatDate(rt), done: false });
+      Object.entries(rt.done || {}).forEach(([date, done]) => {
+        if (done) rows.push({ kind: 'occurrence', record: rt, date, done: true });
+      });
+    });
+    return rows;
+  }
+  function baseDeadline(row) {
+    return row.kind === 'task' || row.kind === 'inbox' ? (row.record.dueDate || '') : '';
+  }
+  function baseLate(row) {
+    if (row.done || row.kind === 'repeat') return false;
+    return !!(baseDeadline(row) && baseDeadline(row) < todayStr()) || !!(row.date && isOverdue({ ...row.record, date: row.date }));
+  }
+  function baseMatches(row, filter) {
+    switch (filter) {
+      case 'done': return row.done;
+      case 'due': return !row.done && !!baseDeadline(row);
+      case 'noDue': return !row.done && !baseDeadline(row);
+      case 'noDate': return !row.done && !row.date;
+      case 'waiting': return !row.done && !!row.record.waiting;
+      case 'overdue': return baseLate(row);
+      default: return !row.done;
+    }
+  }
+  function baseFmt(date) {
+    if (!date) return '';
+    const [y,m,d] = date.split('-');
+    return d + '.' + m + '.' + y;
+  }
+  function showPlannerView(showBase) {
+    baseView = showBase;
+    baseEl('taskBase').hidden = !showBase;
+    document.querySelector('.calendar').hidden = showBase;
+    document.querySelector('.inbox').hidden = showBase;
+    for (const [id, active] of [['viewCalendar', !showBase], ['viewBase', showBase]]) {
+      const btn = baseEl(id);
+      btn.classList.toggle('active', active);
+      btn.setAttribute('aria-pressed', String(active));
+    }
+    if (showBase) renderTaskBase();
+    else renderAll();
+  }
+  function baseRecord(kind, id) {
+    const records = kind === 'task' ? tasks : kind === 'inbox' ? inboxTasks : recurringTasks;
+    return records.find(t => t.id === id);
+  }
+  function baseSaveKind(kind) {
+    if (kind === 'task') save();
+    else if (kind === 'inbox') saveInbox();
+    else saveRecurring();
+  }
+  function toggleBaseDone(row, value) {
+    const t = baseRecord(row.kind, row.record.id);
+    if (!t) return;
+    if (row.kind === 'occurrence') {
+      if (!t.done) t.done = {};
+      t.done[row.date] = value;
+    } else if (row.kind !== 'repeat') {
+      t.done = value;
+      if (value) t.waiting = false;
+    }
+    baseSaveKind(row.kind);
+    renderAll();
+  }
+
+  function renderTaskBase() {
+    if (!baseView) return;
+    const rows = baseRows();
+    const categories = [...new Set(rows.map(r => clean(r.record.category)).filter(Boolean))].sort((a,b) => a.localeCompare(b,'ru'));
+    const select = baseEl('baseCategoryFilter');
+    const selectedCategory = select.value;
+    select.replaceChildren(new Option('Все категории',''));
+    categories.forEach(c => select.add(new Option(c,c)));
+    if (categories.some(c => c === selectedCategory)) select.value = selectedCategory;
+    const datalist = baseEl('baseCategoryOptions');
+    datalist.replaceChildren();
+    [...new Set([...categories, 'Личное', 'Семья', 'Дом', 'Здоровье', 'Финансы', 'Документы', 'Покупки'])].forEach(c => {
+      const option = document.createElement('option'); option.value = c; datalist.appendChild(option);
+    });
+    const filters = baseEl('baseFilters');
+    filters.replaceChildren();
+    baseLabels.forEach(([key,label]) => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'base-filter' + (key === baseFilter ? ' active' : '');
+      b.setAttribute('aria-pressed', String(key === baseFilter));
+      b.textContent = label;
+      const n = document.createElement('span'); n.textContent = rows.filter(r => baseMatches(r,key)).length;
+      b.appendChild(n);
+      b.addEventListener('click', () => { baseFilter = key; renderTaskBase(); });
+      filters.appendChild(b);
+    });
+    const query = norm(baseEl('baseSearch').value), cat = select.value, priority = baseEl('basePriorityFilter').value;
+    const visible = rows.filter(r => baseMatches(r,baseFilter))
+      .filter(r => !cat || clean(r.record.category) === cat)
+      .filter(r => !priority || (r.record.priority || 'normal') === priority)
+      .filter(r => !query || norm([r.record.title, r.record.notes, r.record.category].filter(Boolean).join(' ')).includes(query))
+      .sort((a,b) => {
+        if (baseFilter === 'done') return (b.date || '').localeCompare(a.date || '');
+        const rank = r => baseLate(r) ? 0 : r.record.priority === 'high' ? 1 : r.record.priority === 'low' ? 3 : 2;
+        return rank(a)-rank(b) || (baseDeadline(a) || a.date || '9999').localeCompare(baseDeadline(b) || b.date || '9999');
+      });
+    const list = baseEl('baseList'); list.replaceChildren();
+    if (!visible.length) {
+      const empty = document.createElement('div'); empty.className = 'base-empty'; empty.textContent = 'Задач в этом разделе нет.'; list.appendChild(empty);
+      return;
+    }
+    for (const row of visible) {
+      const t = row.record;
+      const item = document.createElement('article');
+      item.className = 'base-row' + (row.done ? ' is-done' : '') + (baseLate(row) ? ' is-overdue' : '');
+      const main = document.createElement('div'); main.className = 'base-main';
+      if (row.kind !== 'repeat') {
+        const check = document.createElement('input'); check.className = 'base-check'; check.type = 'checkbox'; check.checked = row.done;
+        check.setAttribute('aria-label', (row.done ? 'Вернуть в работу: ' : 'Отметить выполненной: ') + t.title);
+        check.addEventListener('change', () => toggleBaseDone(row, check.checked)); main.appendChild(check);
+      }
+      const body = document.createElement('div'); body.className = 'base-text';
+      const title = document.createElement('div'); title.className = 'base-title'; title.textContent = t.title; body.appendChild(title);
+      if (t.category || t.notes) {
+        const meta = document.createElement('div'); meta.className = 'base-meta'; meta.textContent = [t.category,t.notes].filter(Boolean).join(' · '); body.appendChild(meta);
+      }
+      main.appendChild(body);
+      const dates = document.createElement('div');
+      const dateLine = (label, value, late) => {
+        const line = document.createElement('div'); line.className = 'base-date' + (late ? ' late' : '');
+        line.append(document.createTextNode(label + ': '));
+        const strong = document.createElement('strong'); strong.textContent = value; line.appendChild(strong); dates.appendChild(line);
+      };
+      if (row.kind === 'repeat') dateLine('Следующий раз', baseFmt(row.date), false);
+      else dateLine(row.done && row.kind === 'occurrence' ? 'Повторение' : 'План', row.date ? baseFmt(row.date) : 'без даты', !row.done && row.date && row.date < todayStr());
+      const due = baseDeadline(row);
+      if (row.kind !== 'repeat' && row.kind !== 'occurrence') dateLine('Срок', due ? baseFmt(due) : 'не установлен', !row.done && due && due < todayStr());
+      const flags = document.createElement('div'); flags.className = 'base-flags';
+      const tag = (label, type = '') => { const el = document.createElement('span'); el.className = 'base-tag ' + type; el.textContent = label; flags.appendChild(el); };
+      if (row.done) tag('Выполнена','good');
+      else {
+        if (t.waiting) tag('Ожидаю ответа','waiting');
+        if (t.priority === 'high') tag('Высокий','high');
+        if (t.priority === 'low') tag('Низкий');
+      }
+      if (row.kind === 'repeat') tag(repeatLabels[t.repeat] || 'Повторяется');
+      if (row.kind === 'occurrence') tag('Повторение');
+      const actions = document.createElement('div'); actions.className = 'base-actions';
+      if (row.date) {
+        const go = document.createElement('button'); go.type = 'button'; go.className = 'base-action'; go.textContent = 'В календаре';
+        go.addEventListener('click', () => {
+          selected = row.date; view = new Date(row.date + 'T12:00:00'); view.setDate(1);
+          showPlannerView(false);
+          const cell = document.querySelector('[data-date="' + row.date + '"]');
+          if (cell) cell.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        }); actions.appendChild(go);
+      }
+      if (row.kind !== 'occurrence') {
+        const edit = document.createElement('button'); edit.type = 'button'; edit.className = 'base-action'; edit.textContent = 'Изменить';
+        edit.addEventListener('click', () => openBaseEditor(row)); actions.appendChild(edit);
+      }
+      item.append(main, dates, flags, actions); list.appendChild(item);
+    }
+  }
+
+  function openBaseEditor(row = null) {
+    baseEditing = row ? { id: row.record.id, kind: row.kind } : null;
+    const t = row ? row.record : {};
+    const repeat = row && row.kind === 'repeat';
+    baseEl('baseDialogTitle').textContent = row ? 'Редактировать задачу' : 'Новая задача';
+    baseEl('baseTitle').value = t.title || '';
+    baseEl('baseCategory').value = t.category || '';
+    baseEl('basePlan').value = row && !repeat ? row.date : '';
+    baseEl('baseDue').value = t.dueDate || '';
+    baseEl('basePriority').value = t.priority || 'normal';
+    baseEl('baseState').value = row && row.done ? 'done' : t.waiting ? 'waiting' : 'active';
+    baseEl('baseState').querySelector('option[value="done"]').disabled = !!repeat;
+    baseEl('baseNotes').value = t.notes || '';
+    baseEl('basePlanLabel').hidden = !!repeat;
+    baseEl('baseDueLabel').hidden = !!repeat;
+    baseEl('baseDateHint').textContent = repeat ? 'Повторения отмечаются выполненными отдельно в календаре.' : 'Дата в календаре — когда планируешь выполнить. Обязательный срок не меняется при переносе дела.';
+    baseEl('baseDelete').hidden = !row;
+    baseEl('baseDelete').textContent = repeat ? 'Удалить все повторения' : 'Удалить задачу';
+    baseEl('baseDialog').showModal();
+    baseEl('baseTitle').focus();
+  }
+
+  baseEl('baseForm').addEventListener('submit', e => {
+    e.preventDefault();
+    const title = clean(baseEl('baseTitle').value); if (!title) return;
+    const plan = baseEl('basePlan').value;
+    const due = baseEl('baseDue').value;
+    const state = baseEl('baseState').value;
+    const previous = baseEditing ? baseRecord(baseEditing.kind, baseEditing.id) : null;
+    if (baseEditing && !previous) { alert('Задача уже удалена на другом устройстве.'); baseEl('baseDialog').close(); renderAll(); return; }
+    // Предупреждение, а не запрет: одинаковые названия иногда нужны осознанно.
+    if ((!previous || norm(previous.title) !== norm(title)) && state !== 'done') {
+      const duplicate = baseRows().some(r => !r.done && (!previous || r.record.id !== previous.id) && norm(r.record.title) === norm(title));
+      if (duplicate && !confirm('Такая незавершённая задача уже есть. Всё равно сохранить?')) return;
+    }
+    const fields = {
+      title, category: clean(baseEl('baseCategory').value), priority: baseEl('basePriority').value,
+      notes: clean(baseEl('baseNotes').value), waiting: state === 'waiting'
+    };
+    if (baseEditing && baseEditing.kind === 'repeat') {
+      Object.assign(previous, fields); saveRecurring();
+    } else {
+      const t = { ...(previous || { id: makeId() }), ...fields, dueDate: due, done: state === 'done' };
+      if (plan) {
+        t.date = plan;
+        if (previous && baseEditing.kind === 'task') {
+          if (previous.date !== plan) delete t.order;
+          tasks = tasks.map(x => x.id === t.id ? t : x);
+        } else {
+          if (previous) { inboxTasks = inboxTasks.filter(x => x.id !== t.id); saveInbox(); }
+          tasks.push(t);
+        }
+        save();
+      } else {
+        delete t.date; delete t.order; delete t.time;
+        if (previous && baseEditing.kind === 'inbox') inboxTasks = inboxTasks.map(x => x.id === t.id ? t : x);
+        else {
+          if (previous) { tasks = tasks.filter(x => x.id !== t.id); save(); }
+          inboxTasks.push(t);
+        }
+        saveInbox();
+      }
+    }
+    baseEl('baseDialog').close(); baseEditing = null; renderAll();
+  });
+  baseEl('baseDelete').addEventListener('click', () => {
+    if (!baseEditing || !confirm(baseEditing.kind === 'repeat' ? 'Удалить всю серию и историю её повторений?' : 'Удалить задачу из календаря и базы?')) return;
+    const {kind,id} = baseEditing;
+    if (kind === 'task') tasks = tasks.filter(t => t.id !== id);
+    else if (kind === 'inbox') inboxTasks = inboxTasks.filter(t => t.id !== id);
+    else recurringTasks = recurringTasks.filter(t => t.id !== id);
+    baseSaveKind(kind);
+    baseEl('baseDialog').close(); baseEditing = null; renderAll();
+  });
+  baseEl('baseCancel').addEventListener('click', () => baseEl('baseDialog').close());
+  baseEl('baseDialog').addEventListener('close', () => { baseEditing = null; });
+  baseEl('baseAdd').addEventListener('click', () => openBaseEditor());
+  baseEl('viewCalendar').addEventListener('click', () => showPlannerView(false));
+  baseEl('viewBase').addEventListener('click', () => showPlannerView(true));
+  baseEl('baseSearch').addEventListener('input', renderTaskBase);
+  baseEl('baseCategoryFilter').addEventListener('change', renderTaskBase);
+  baseEl('basePriorityFilter').addEventListener('change', renderTaskBase);
 
   // Select today on load
   selected = todayStr();
 
   // Firestore: загрузка и real-time синхронизация
   plannerDoc.onSnapshot({ includeMetadataChanges: true }, snap => {
+    if (snap.metadata.hasPendingWrites || syncTimer) return; // не перезаписываем ещё не отправленные изменения
+    if (!snap.metadata.fromCache) setSyncStatus(snap.exists ? 'Синхронизировано' : 'Облачная база пуста');
+    else setSyncStatus('Локальные данные — ожидаю облако');
     if (!snap.exists) return;
-    if (snap.metadata.hasPendingWrites) return; // пропускаем свои же записи
     const d = snap.data();
     tasks          = d.tasks      || [];
     priorities     = d.priorities || {};
@@ -1909,9 +2351,13 @@
     localStorage.setItem('planner_recurring',  JSON.stringify(recurringTasks));
     localStorage.setItem('planner_inbox',      JSON.stringify(inboxTasks));
     renderAll();
+  }, e => {
+    console.error('Firestore read error:', e);
+    setSyncStatus('Нет доступа к облаку — локальные данные', true);
   });
 
   renderAll();
 </script>
 </body>
 </html>
+
