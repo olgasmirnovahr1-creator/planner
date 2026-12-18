@@ -1002,6 +1002,20 @@
     .dates-count { font-size: 11px; color: #a64848; margin-left: 4px; }
     .date-form-error { font-size: 12px; color: #ad5353; line-height: 1.4; }
     .date-row button:disabled, #dateAdd:disabled { opacity: .5; cursor: not-allowed; }
+    .view-nav { max-width: 100%; flex-wrap: wrap; }
+    .summary-editor { max-width: 100%; display: grid; gap: 12px; }
+    .summary-editor label { font-size: 13px; font-weight: 600; color: #49463f; }
+    .summary-editor textarea { width: 100%; min-height: 420px; resize: vertical; padding: 14px; border: 1.5px solid #e8e6e0; border-radius: 10px; color: #292723; background: #faf9f6; font: inherit; font-size: 14px; line-height: 1.6; }
+    .summary-editor textarea:focus { outline: 2px solid #c8c4b7; outline-offset: 1px; }
+    .summary-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .summary-actions button:disabled { opacity: .55; cursor: not-allowed; }
+    .summary-help { font-size: 13px; color: #6d695f; line-height: 1.5; }
+    .summary-update { color: #817d74; font-size: 12px; }
+    .summary-alert { padding: 10px 12px; border: 1px solid #ecddb7; background: #fff7e5; color: #795b21; border-radius: 8px; font-size: 12px; line-height: 1.5; }
+    @media (max-width: 520px) {
+      .summary-editor textarea { min-height: 55vh; font-size: 16px; }
+      .summary-actions { justify-content: flex-start; }
+    }
     @media (max-width: 800px) {
       .date-row { grid-template-columns: minmax(0, 1fr) auto; }
       .date-row .base-actions { flex-wrap: nowrap; }
@@ -1020,6 +1034,7 @@
       <button type="button" class="view-tab active" id="viewCalendar" aria-pressed="true">Календарь</button>
       <button type="button" class="view-tab" id="viewBase" aria-pressed="false">База задач</button>
       <button type="button" class="view-tab" id="viewDates" aria-pressed="false">Даты<span class="dates-count" id="datesCount" hidden></span></button>
+      <button type="button" class="view-tab" id="viewSummary" aria-pressed="false">Сводка проекта</button>
     </nav>
     <span id="baseSync" class="base-sync" role="status">Синхронизация…</span>
   </div>
@@ -1142,6 +1157,25 @@
     </div>
     <div class="base-list" id="dateList"></div>
   </section>
+  <section class="task-base" id="summaryBase" hidden aria-labelledby="summaryHeading">
+    <div class="base-heading">
+      <h1 id="summaryHeading">Сводка проекта</h1>
+    </div>
+    <div class="summary-editor">
+      <p class="summary-help">Скопируй актуальную сводку в новый чат. Постоянные правила и текущие договорённости можно обновлять здесь; задачи и сроки остаются в соответствующих разделах планера.</p>
+      <p class="summary-alert">Планер доступен по ссылке без отдельного входа. Не добавляй в сводку пароли, номера карт и документов, медицинские сведения и другую конфиденциальную информацию.</p>
+      <div id="summarySync" class="date-sync" role="status" aria-live="polite">Синхронизация сводки…</div>
+      <label for="summaryText">Текст для продолжения работы в новом чате</label>
+      <textarea id="summaryText" maxlength="30000" spellcheck="true" placeholder="Правила работы, принятые решения, текущий этап и следующие шаги…"></textarea>
+      <div class="summary-actions">
+        <button type="button" class="add-btn" id="summaryCopy">Скопировать сводку</button>
+        <button type="button" class="base-secondary" id="summarySave" disabled>Сохранить изменения</button>
+        <button type="button" class="base-secondary" id="summaryReload" hidden>Загрузить сохранённую версию</button>
+        <span id="summaryCopyStatus" class="summary-update" role="status" aria-live="polite"></span>
+      </div>
+      <p id="summaryUpdated" class="summary-update"></p>
+    </div>
+  </section>
   <dialog class="base-dialog" id="dateDialog" aria-labelledby="dateDialogTitle">
     <h2 id="dateDialogTitle">Новая дата</h2>
     <form class="base-form" id="dateForm">
@@ -1201,6 +1235,7 @@
   const db = firebase.firestore();
   const plannerDoc = db.collection('planner').doc('shared');
   const datesDoc = db.collection('planner').doc('dates');
+  const summaryDoc = db.collection('planner').doc('summary');
 
   let syncTimer = null;
   let taskCloudReady = false;
@@ -2178,19 +2213,21 @@
   function showPlannerView(showBase) {
     baseView = showBase === true;
     datesView = showBase === 'dates';
+    summaryView = showBase === 'summary';
     baseEl('taskBase').hidden = !baseView;
     baseEl('datesBase').hidden = !datesView;
-    const calendarView = !baseView && !datesView;
+    baseEl('summaryBase').hidden = !summaryView;
+    const calendarView = !baseView && !datesView && !summaryView;
     document.querySelector('.calendar').hidden = !calendarView;
     document.querySelector('.inbox').hidden = !calendarView;
-    for (const [id, active] of [['viewCalendar', calendarView], ['viewBase', baseView], ['viewDates', datesView]]) {
+    for (const [id, active] of [['viewCalendar', calendarView], ['viewBase', baseView], ['viewDates', datesView], ['viewSummary', summaryView]]) {
       const btn = baseEl(id);
       btn.classList.toggle('active', active);
       btn.setAttribute('aria-pressed', String(active));
     }
     if (baseView) renderTaskBase();
     else if (datesView) renderDates();
-    else renderAll();
+    else if (!summaryView) renderAll();
     renderDateNotice();
   }
   function baseRecord(kind, id) {
@@ -2412,7 +2449,7 @@
     const badge = baseEl('datesCount');
     badge.hidden = !count; badge.textContent = count ? String(count) : '';
     const notice = baseEl('dateNotice');
-    notice.hidden = !count || datesView;
+    notice.hidden = !count || datesView || summaryView;
     baseEl('dateNoticeText').textContent = count ? 'Даты: требуют внимания — ' + count + '. Проверь сроки действия и необходимость продления.' : '';
   }
   function dateStatus(message, error = false) {
@@ -2574,6 +2611,145 @@
     dateRecords=Array.isArray(loaded)?loaded.filter(r=>r&&typeof r.title==='string'&&validDate(r.expiry)&&Number.isInteger(r.lead)&&r.lead>=0&&r.lead<=365):[];
     localStorage.setItem('planner_dates',JSON.stringify(dateRecords)); renderDates();
   },e=>{console.error('Dates read error:',e); datesReady=false; dateStatus('Нет доступа к облачной базе дат',true); renderDates();});
+
+
+  // ── Project handoff: cloud record independent of the task and dates documents ──
+  let summaryView = false;
+  const summaryTemplate = [
+    '# Сводка проекта — Планировщик',
+    '',
+    'Цель: продолжить работу над планированием и незавершёнными делами без повторного объяснения истории.',
+    '',
+    'Источники: личный планер (Календарь, База задач, Даты) и подключённый центр управления проектом. При начале нового чата проверь их актуальное содержимое.',
+    '',
+    'Правила работы:',
+    '- Не создавай дубли. Сохраняй новые согласованные задачи в соответствующей базе.',
+    '- Не отмечай выполнение без подтверждения пользователя.',
+    '- Отделяй обязательные сроки от рекомендуемых дат. Учитывай приближающиеся даты и индивидуальные периоды предупреждения.',
+    '- Выделяй не более трёх главных задач на день; не меняй согласованный план без подтверждения.',
+    '- Не перегружай пользователя: отдельно учитывай микродела, делегирование, ожидание ответа и отложенные задачи.',
+    '- Не полагайся только на историю чата. Доступ к актуальным базам и успешное сохранение проверяй; если нет доступа, сообщай об этом.',
+    '',
+    'Текущие договорённости и принятые решения:',
+    '',
+    'Последний согласованный план и подтверждённые итоги:',
+    '',
+    'Следующие шаги и открытые вопросы:',
+    '',
+    'В конце важного этапа обновляй эту сводку; заменяй устаревшие сведения, а не добавляй бесконечную историю.'
+  ].join('\n');
+  const summaryEditor = baseEl('summaryText');
+  const summarySaveButton = baseEl('summarySave');
+  const summaryReloadButton = baseEl('summaryReload');
+  const summaryCopyStatus = baseEl('summaryCopyStatus');
+  let summaryReady = false, summarySaving = false, summaryConflict = false;
+  let summaryRevision = 0, summarySavedText = summaryTemplate;
+  let summaryRemoteText = summaryTemplate, summaryRemoteRevision = 0, summaryRemoteUpdated = '';
+  let summaryUpdated = '';
+  summaryEditor.value = summaryTemplate;
+  function summaryDirty() { return summaryEditor.value !== summarySavedText; }
+  function setSummaryStatus(message, error = false) {
+    const status = baseEl('summarySync');
+    status.textContent = message;
+    status.classList.toggle('error', error);
+  }
+  function renderSummaryControls() {
+    summaryEditor.readOnly = summarySaving;
+    summarySaveButton.disabled = !summaryReady || summarySaving || summaryConflict || !summaryDirty();
+    summaryReloadButton.hidden = !summaryConflict;
+    baseEl('summaryUpdated').textContent = summaryUpdated ? 'Последнее сохранение: ' + new Date(summaryUpdated).toLocaleString('ru-RU', {timeZone:'Europe/Moscow'}) + ' (МСК)' : 'Шаблон для новой сводки';
+  }
+  function readSummarySnapshot(snap) {
+    const d = snap.exists ? snap.data() : {};
+    return {text: typeof d.text === 'string' ? d.text : summaryTemplate, revision: Number.isSafeInteger(d.revision) && d.revision >= 0 ? d.revision : 0, updated: typeof d.updatedAt === 'string' && Number.isFinite(Date.parse(d.updatedAt)) ? d.updatedAt : ''};
+  }
+  function adoptSummary(remote) {
+    summarySavedText = remote.text;
+    summaryRevision = remote.revision;
+    summaryUpdated = remote.updated;
+    summaryEditor.value = remote.text;
+    summaryConflict = false;
+    setSummaryStatus('Сводка синхронизирована');
+    renderSummaryControls();
+  }
+  function receiveSummary(snap) {
+    if (snap.metadata.hasPendingWrites || snap.metadata.fromCache) return;
+    const remote = readSummarySnapshot(snap);
+    summaryReady = true;
+    summaryRemoteText = remote.text; summaryRemoteRevision = remote.revision; summaryRemoteUpdated = remote.updated;
+    if (summarySaving) return;
+    if (summaryDirty() && (summaryRevision !== remote.revision || summarySavedText !== remote.text)) {
+      summaryConflict = true;
+      setSummaryStatus('На другом устройстве есть новая версия. Скопируй черновик, затем загрузи сохранённую версию, чтобы объединить изменения.', true);
+    } else if (!summaryDirty()) { adoptSummary(remote); return; }
+    else setSummaryStatus('Есть несохранённые изменения');
+    renderSummaryControls();
+  }
+  summaryEditor.addEventListener('input', () => {
+    summaryCopyStatus.textContent = '';
+    if (!summaryConflict) setSummaryStatus(summaryDirty() ? 'Есть несохранённые изменения' : summaryReady ? 'Сводка синхронизирована' : 'Ожидаю облако');
+    renderSummaryControls();
+  });
+  summaryReloadButton.addEventListener('click', () => {
+    if (summaryDirty() && !confirm('Заменить несохранённый черновик сохранённой версией?')) return;
+    adoptSummary({text:summaryRemoteText,revision:summaryRemoteRevision,updated:summaryRemoteUpdated});
+  });
+  summarySaveButton.addEventListener('click', async () => {
+    if (!summaryReady || summarySaving || summaryConflict || !summaryDirty()) return;
+    const next = summaryEditor.value.trim();
+    if (!next || next.length > 30000) { setSummaryStatus('Сводка должна содержать от 1 до 30000 символов.', true); return; }
+    const expectedRevision = summaryRevision, expectedText = summarySavedText;
+    const updated = new Date().toISOString();
+    summarySaving = true;
+    setSummaryStatus('Сохраняю сводку…');
+    renderSummaryControls();
+    try {
+      await db.runTransaction(async tx => {
+        const snap = await tx.get(summaryDoc);
+        const current = readSummarySnapshot(snap);
+        if (current.revision !== expectedRevision || current.text !== expectedText) throw new Error('SUMMARY_CONFLICT');
+        tx.set(summaryDoc, {text:next,revision:expectedRevision+1,updatedAt:updated}, {merge:true});
+      });
+      adoptSummary({text:next,revision:expectedRevision+1,updated});
+      if (summaryRemoteRevision > summaryRevision) {
+        adoptSummary({text:summaryRemoteText,revision:summaryRemoteRevision,updated:summaryRemoteUpdated});
+      }
+      setSummaryStatus('Сводка сохранена в облаке');
+    } catch (err) {
+      if (err && err.message === 'SUMMARY_CONFLICT') {
+        summaryConflict = true;
+        try {
+          const remote = readSummarySnapshot(await summaryDoc.get({source:'server'}));
+          summaryRemoteText = remote.text; summaryRemoteRevision = remote.revision; summaryRemoteUpdated = remote.updated;
+        } catch (_) {}
+        setSummaryStatus('Сводка изменилась на другом устройстве. Скопируй черновик и загрузи сохранённую версию.', true);
+      } else {
+        setSummaryStatus('Не удалось сохранить сводку. Текст остался в редакторе; проверь соединение.', true);
+      }
+    } finally {
+      summarySaving = false;
+      renderSummaryControls();
+    }
+  });
+  baseEl('summaryCopy').addEventListener('click', async () => {
+    const value = summaryEditor.value;
+    try {
+      if (!navigator.clipboard || !navigator.clipboard.writeText) throw new Error('Clipboard unavailable');
+      await navigator.clipboard.writeText(value);
+      summaryCopyStatus.textContent = 'Скопировано. Вставь в новый чат.';
+    } catch (_) {
+      summaryEditor.focus();
+      summaryEditor.select();
+      summaryCopyStatus.textContent = 'Текст выделен — скопируй его вручную.';
+    }
+  });
+  baseEl('viewSummary').addEventListener('click', () => showPlannerView('summary'));
+  summaryDoc.onSnapshot({includeMetadataChanges:true}, receiveSummary, () => {
+    summaryReady = false;
+    setSummaryStatus('Нет доступа к облачной сводке. Копирование доступно, сохранение пока невозможно.', true);
+    renderSummaryControls();
+  });
+  renderSummaryControls();
 
   // Select today on load
   selected = todayStr();
