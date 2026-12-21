@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Планер — проверка входа</title>
+<style>
+body{margin:0;background:#f4f5f8;color:#222;min-height:100vh;display:grid;place-items:center;font:16px/1.5 -apple-system,BlinkMacSystemFont,Arial,sans-serif}
+main{box-sizing:border-box;width:min(92vw,440px);border:1px solid #e0e0e0;border-radius:20px;background:white;padding:30px;box-shadow:0 8px 30px #0000000b}
+h1{font-size:24px;margin:0 0 14px}button{width:100%;padding:13px;background:#255bc8;color:#fff;border:0;border-radius:10px;font:inherit;cursor:pointer;margin-top:10px}button:disabled{opacity:.5;cursor:default}#logout{background:#eef1f7;color:#222}#result{overflow-wrap:anywhere;font-size:15px}
+</style>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+</head>
+<body><main><h1>Проверка входа в планер</h1><p>Эта страница проверяет только авторизацию. Данные планера не загружаются и не изменяются.</p><p id="status" role="status">Проверяем…</p><div id="result"></div><button id="login" disabled>Войти через Google</button><button id="logout" hidden>Выйти</button></main>
+<script>
+"use strict";
+(function(){
+const status=document.getElementById("status"), result=document.getElementById("result"), login=document.getElementById("login"), logout=document.getElementById("logout");
+try {
+firebase.initializeApp({
+    apiKey: "AIzaSyC266hTrA1sWvoJjvquQxMFdRErZJvoUuY",
+    authDomain: "planner-e80d3.firebaseapp.com",
+    projectId: "planner-e80d3",
+    storageBucket: "planner-e80d3.firebasestorage.app",
+    messagingSenderId: "787904417858",
+    appId: "1:787904417858:web:f8c8957e2e2d90a3cfdddb"
+  });
+const auth=firebase.auth();
+let busy=false;
+auth.onAuthStateChanged(user=>{
+  status.textContent=user?"Вход выполнен успешно.":"Войди в свой аккаунт Google.";
+  result.textContent=user?"Аккаунт: "+(user.email||"")+" · UID: "+user.uid:"";
+  login.hidden=!!user;
+  login.disabled=busy;
+  logout.hidden=!user;
+},()=>{status.textContent="Не удалось проверить состояние входа.";});
+login.addEventListener("click",async()=>{
+  if(busy)return;
+  busy=true;login.disabled=true;
+  status.textContent="Ожидаем подтверждение Google…";
+  try{await auth.signInWithPopup(new firebase.auth.GoogleAuthProvider());}
+  catch(e){status.textContent="Не удалось войти: "+(e.code||"ошибка входа");}
+  finally{busy=false;login.disabled=false;}
+});
+logout.addEventListener("click",async()=>{
+  try{await auth.signOut();}catch(e){status.textContent="Не удалось выйти.";}
+});
+}catch(e){status.textContent="Не удалось загрузить сервис входа. Обнови страницу.";}
+})();
+</script>
+</body>
+</html>
