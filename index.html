@@ -1022,13 +1022,28 @@
       .view-tab { padding: 9px 11px; white-space: nowrap; }
       .date-notice { flex-wrap: wrap; }
     }
+    #plannerApp[hidden], #authGate[hidden] { display: none !important; }
+    #authGate { width: min(92%, 440px); margin: 12vh auto 24px; background: white; border-radius: 18px; padding: 28px; box-shadow: 0 1px 6px #0002; }
+    #authGate h1 { font-size: 24px; margin-bottom: 12px; }
+    #authGate p { line-height: 1.5; margin-bottom: 14px; }
+    #authGate button { width: 100%; margin-top: 10px; }
+    #authGateStatus { overflow-wrap: anywhere; }
+    .secure-tools { display: flex; flex-wrap: wrap; gap: 6px; }
   </style>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 </head>
 <body>
 
-<div class="app">
+<section id="authGate" aria-label="Вход в планер">
+  <h1>Личный планер</h1>
+  <p id="authGateStatus" role="status">Проверяю вход…</p>
+  <button id="authLogin" class="add-btn" type="button" disabled>Войти через Google</button>
+  <button id="authSwitch" class="base-secondary" type="button" hidden>Сменить аккаунт</button>
+  <button id="authRetry" class="base-secondary" type="button" hidden>Повторить загрузку</button>
+</section>
+<div class="app" id="plannerApp" hidden inert>
   <div class="base-toolbar">
     <nav class="view-nav" aria-label="Разделы планера">
       <button type="button" class="view-tab active" id="viewCalendar" aria-pressed="true">Календарь</button>
@@ -1037,6 +1052,7 @@
       <button type="button" class="view-tab" id="viewSummary" aria-pressed="false">Сводка проекта</button>
     </nav>
     <span id="baseSync" class="base-sync" role="status">Синхронизация…</span>
+    <div class="secure-tools"><button type="button" class="base-secondary" id="secureBackup">Резервная копия</button><button type="button" class="base-secondary" id="secureLogout">Выйти</button></div>
   </div>
 
   <div class="date-notice" id="dateNotice" hidden><span id="dateNoticeText"></span><button class="base-secondary" type="button" id="dateNoticeOpen">Открыть даты</button></div>
@@ -1237,13 +1253,86 @@
   const datesDoc = db.collection('planner').doc('dates');
   const summaryDoc = db.collection('planner').doc('summary');
 
+  const auth = firebase.auth();
+  const authGate = document.getElementById('authGate');
+  const appRoot = document.getElementById('plannerApp');
+  const authStatus = document.getElementById('authGateStatus');
+  const authLogin = document.getElementById('authLogin');
+  const authSwitch = document.getElementById('authSwitch');
+  const authRetry = document.getElementById('authRetry');
+  // Client-side owner check is only a UI guard. Firestore rules enforce data access.
+  const ownerDigest = 'a23194bba11578f6a5e190d2c5eac2dd0893cd9c86248c9a32e9daa31260bb0e';
+  let verifiedUid = null, authEpoch = 0, started = false;
+  const storageKeys = ['planner','planner_priorities','planner_events','planner_recurring','planner_inbox','planner_dates'];
+  const cacheKey = key => 'secure_' + key;
+  function isOwner() { return !!verifiedUid && auth.currentUser?.uid === verifiedUid; }
+  function showGate(message) {
+    appRoot.hidden = true; appRoot.inert = true; authGate.hidden = false;
+    authStatus.textContent = message;
+  }
+  function clearSecureCache() { 
+    for (const key of storageKeys) { try { localStorage.removeItem(cacheKey(key)); } catch (_) {} }
+  }
+  async function verifyOwner(user) {
+    if (!user || !user.emailVerified || !user.providerData.some(p => p.providerId === 'google.com')) return false;
+    const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(user.uid));
+    return Array.from(new Uint8Array(bytes), b => b.toString(16).padStart(2,'0')).join('') === ownerDigest;
+  }
+  async function readInitial() {
+    const [planner, dates, summary] = await Promise.all([plannerDoc.get({source:'server'}),datesDoc.get({source:'server'}),summaryDoc.get({source:'server'})]);
+    if (!planner.exists || !dates.exists || !summary.exists) throw new Error('MISSING_DOCUMENT');
+    return {planner,dates,summary};
+  }
+  async function handleAuth(user) {
+    const epoch = ++authEpoch;
+    if (started) {
+      if (!user || !isOwner()) { showGate('Сеанс завершён.'); location.reload(); }
+      return;
+    }
+    verifiedUid = null; authLogin.disabled = true; authLogin.hidden = true; authSwitch.hidden = true; authRetry.hidden = true;
+    showGate(user ? 'Проверяю доступ и загружаю данные из облака…' : 'Войди через Google, чтобы открыть планер.');
+    if (!user) { authLogin.hidden = false; authLogin.disabled = false; return; }
+    try {
+      const valid = await verifyOwner(user);
+      if (epoch !== authEpoch) return;
+      if (!valid) { showGate('Этот аккаунт не имеет доступа к планеру.'); authSwitch.hidden = false; return; }
+      verifiedUid = user.uid;
+      const initial = await readInitial();
+      if (epoch !== authEpoch || !isOwner()) return;
+      startPlanner(initial);
+      started = true;
+      authGate.hidden = true; appRoot.inert = false; appRoot.hidden = false;
+    } catch (e) {
+      if (epoch !== authEpoch) return;
+      showGate('Не удалось загрузить сохранённые данные. Планер не изменён. Проверь интернет и повтори.');
+      authRetry.hidden = false; authSwitch.hidden = false;
+      console.error('Planner initialization:', e.code || e.message);
+    }
+  }
+  authLogin.addEventListener('click', async () => {
+    authLogin.disabled = true;
+    authStatus.textContent = 'Ожидаю подтверждение Google…';
+    try { await auth.signInWithPopup(new firebase.auth.GoogleAuthProvider()); }
+    catch (e) { authStatus.textContent = 'Не удалось войти: ' + (e.code || 'ошибка входа') + '. Попробуй снова.'; authLogin.disabled = false; }
+  });
+  authSwitch.addEventListener('click', async () => {
+    try { await auth.signOut(); } catch (_) { authStatus.textContent = 'Не удалось выйти. Попробуй снова.'; }
+  });
+  authRetry.addEventListener('click', () => handleAuth(auth.currentUser));
+  auth.onAuthStateChanged(handleAuth, () => showGate('Не удалось проверить вход. Обнови страницу.'));
+
+  function startPlanner(initial) {
   let syncTimer = null;
-  let taskCloudReady = false;
+  let taskCloudReady = true;
+  let taskWrites = 0, taskWriteFailed = false;
   function scheduleSync() {
+    if (!isOwner() || !taskCloudReady) { setSyncStatus('Нет доступа к облаку — изменения не отправлены', true); return; }
     clearTimeout(syncTimer);
     setSyncStatus('Сохранение…');
     syncTimer = setTimeout(() => {
       syncTimer = null;
+      if (!isOwner()) return;
+      taskWrites++;
       plannerDoc.set({
         tasks,
         priorities,
@@ -1251,11 +1340,13 @@
         recurring: recurringTasks,
         inbox: inboxTasks
       }).then(() => {
+        taskWriteFailed = false;
         if (!syncTimer) setSyncStatus('Сохранено в облаке');
       }).catch(e => {
+        taskWriteFailed = true;
         console.error('Firestore sync error:', e);
         setSyncStatus('Сохранено только на этом устройстве', true);
-      });
+      }).finally(() => { taskWrites--; });
     }, 600);
   }
   // ──────────────────────────────────────────────────────
@@ -1269,20 +1360,20 @@
   let view = new Date();
   view.setDate(1);
   let selected = null;
-  let tasks    = JSON.parse(localStorage.getItem('planner') || '[]');
-  let priorities = JSON.parse(localStorage.getItem('planner_priorities') || '{}');
-  let spanEvents = JSON.parse(localStorage.getItem('planner_events') || '[]');
+  let tasks    = initial.planner.data().tasks || [];
+  let priorities = initial.planner.data().priorities || {};
+  let spanEvents = initial.planner.data().events || [];
   let selColor = 0;
   let editingId = null;
   let selRepeat = 'none';
-  let recurringTasks = JSON.parse(localStorage.getItem('planner_recurring') || '[]');
-  let inboxTasks = JSON.parse(localStorage.getItem('planner_inbox') || '[]');
+  let recurringTasks = initial.planner.data().recurring || [];
+  let inboxTasks = initial.planner.data().inbox || [];
 
-  function save()          { localStorage.setItem('planner', JSON.stringify(tasks)); scheduleSync(); }
-  function savePriorities(){ localStorage.setItem('planner_priorities', JSON.stringify(priorities)); scheduleSync(); }
-  function saveEvents()    { localStorage.setItem('planner_events', JSON.stringify(spanEvents)); scheduleSync(); }
-  function saveRecurring() { localStorage.setItem('planner_recurring', JSON.stringify(recurringTasks)); scheduleSync(); }
-  function saveInbox()     { localStorage.setItem('planner_inbox', JSON.stringify(inboxTasks)); scheduleSync(); }
+  function save()          { localStorage.setItem(cacheKey('planner'), JSON.stringify(tasks)); scheduleSync(); }
+  function savePriorities(){ localStorage.setItem(cacheKey('planner_priorities'), JSON.stringify(priorities)); scheduleSync(); }
+  function saveEvents()    { localStorage.setItem(cacheKey('planner_events'), JSON.stringify(spanEvents)); scheduleSync(); }
+  function saveRecurring() { localStorage.setItem(cacheKey('planner_recurring'), JSON.stringify(recurringTasks)); scheduleSync(); }
+  function saveInbox()     { localStorage.setItem(cacheKey('planner_inbox'), JSON.stringify(inboxTasks)); scheduleSync(); }
 
   const EV_BG = ['#dbeafe','#d1fae5','#fef3c7','#ede9fe','#ffedd5','#fce7f3'];
 
@@ -2434,9 +2525,10 @@
   // ── Register of expiration dates (separate cloud document) ──
   let datesView = false, dateFilter = 'active', dateEditing = null;
   let dateRecords = [];
-  let datesReady = false, datesSaving = false;
-  try { const cachedDates = JSON.parse(localStorage.getItem('planner_dates') || '[]'); if (Array.isArray(cachedDates)) dateRecords = cachedDates; } catch (_) {}
+  let datesReady = true, datesSaving = false;
+  const initialDates = initial.dates.data().dates;
   const validDate = d => /^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(Date.parse(d));
+  dateRecords = Array.isArray(initialDates) ? initialDates.filter(r=>r&&typeof r.title==='string'&&validDate(r.expiry)&&Number.isInteger(r.lead)&&r.lead>=0&&r.lead<=365) : [];
   const daysBetween = (a,b) => Math.round((Date.parse(b + 'T00:00:00Z') - Date.parse(a + 'T00:00:00Z')) / 86400000);
   function reminderDate(record) {
     const d = new Date(record.expiry + 'T00:00:00Z');
@@ -2478,7 +2570,7 @@
     if (!tasks.some(t=>t.id===target.id)) tasks.push(target);
     Object.assign(target, {title, category: record.category, date: datePlanDate(record), dueDate: record.expiry, priority: 'normal', expiryRecordId: record.id, expiryLead: record.lead});
     delete target.order;
-    localStorage.setItem('planner_inbox', JSON.stringify(inboxTasks));
+    localStorage.setItem(cacheKey('planner_inbox'), JSON.stringify(inboxTasks));
     save(); renderAll();
   }
   function renderDates() {
@@ -2560,11 +2652,11 @@
     baseEl('dateDialog').showModal(); baseEl('dateTitle').focus();
   }
   async function writeDates(next) {
-    if (!datesReady || datesSaving) return false;
+    if (!isOwner() || !datesReady || datesSaving) return false;
     datesSaving=true; dateStatus('Сохранение дат…'); renderDates();
     try {
       await datesDoc.set({dates:next},{merge:true});
-      dateRecords=next; localStorage.setItem('planner_dates',JSON.stringify(dateRecords));
+      dateRecords=next; localStorage.setItem(cacheKey('planner_dates'),JSON.stringify(dateRecords));
       dateStatus('Даты сохранены в облаке'); return true;
     } catch(e) { console.error('Dates sync error:',e); dateStatus('Не удалось сохранить даты в облаке',true); return false; }
     finally { datesSaving=false; renderDates(); }
@@ -2604,12 +2696,12 @@
   baseEl('dateSearch').addEventListener('input',renderDates);
   baseEl('dateCategoryFilter').addEventListener('change',renderDates);
   datesDoc.onSnapshot({includeMetadataChanges:true},snap=>{
-    if(snap.metadata.hasPendingWrites || datesSaving) return;
+    if(!isOwner() || snap.metadata.hasPendingWrites || snap.metadata.fromCache || datesSaving) return;
     if (!snap.metadata.fromCache) { datesReady=true; dateStatus('Даты синхронизированы'); }
     else { dateStatus('Локальная копия дат — ожидаю облако'); if(!datesReady){ renderDates(); return; } }
     const loaded=snap.exists?snap.data().dates:[];
     dateRecords=Array.isArray(loaded)?loaded.filter(r=>r&&typeof r.title==='string'&&validDate(r.expiry)&&Number.isInteger(r.lead)&&r.lead>=0&&r.lead<=365):[];
-    localStorage.setItem('planner_dates',JSON.stringify(dateRecords)); renderDates();
+    localStorage.setItem(cacheKey('planner_dates'),JSON.stringify(dateRecords)); renderDates();
   },e=>{console.error('Dates read error:',e); datesReady=false; dateStatus('Нет доступа к облачной базе дат',true); renderDates();});
 
 
@@ -2673,7 +2765,7 @@
     renderSummaryControls();
   }
   function receiveSummary(snap) {
-    if (snap.metadata.hasPendingWrites || snap.metadata.fromCache) return;
+    if (!isOwner() || snap.metadata.hasPendingWrites || snap.metadata.fromCache) return;
     const remote = readSummarySnapshot(snap);
     summaryReady = true;
     summaryRemoteText = remote.text; summaryRemoteRevision = remote.revision; summaryRemoteUpdated = remote.updated;
@@ -2695,7 +2787,7 @@
     adoptSummary({text:summaryRemoteText,revision:summaryRemoteRevision,updated:summaryRemoteUpdated});
   });
   summarySaveButton.addEventListener('click', async () => {
-    if (!summaryReady || summarySaving || summaryConflict || !summaryDirty()) return;
+    if (!isOwner() || !summaryReady || summarySaving || summaryConflict || !summaryDirty()) return;
     const next = summaryEditor.value.trim();
     if (!next || next.length > 30000) { setSummaryStatus('Сводка должна содержать от 1 до 30000 символов.', true); return; }
     const expectedRevision = summaryRevision, expectedText = summarySavedText;
@@ -2749,6 +2841,7 @@
     setSummaryStatus('Нет доступа к облачной сводке. Копирование доступно, сохранение пока невозможно.', true);
     renderSummaryControls();
   });
+  receiveSummary(initial.summary);
   renderSummaryControls();
 
   // Select today on load
@@ -2756,7 +2849,7 @@
 
   // Firestore: загрузка и real-time синхронизация
   plannerDoc.onSnapshot({ includeMetadataChanges: true }, snap => {
-    if (snap.metadata.hasPendingWrites || syncTimer) return; // не перезаписываем ещё не отправленные изменения
+    if (!isOwner() || snap.metadata.hasPendingWrites || snap.metadata.fromCache || syncTimer || taskWrites || taskWriteFailed) return; // не перезаписываем ещё не отправленные изменения
     if (!snap.metadata.fromCache) { taskCloudReady=true; setSyncStatus(snap.exists ? 'Синхронизировано' : 'Облачная база пуста'); }
     else setSyncStatus('Локальные данные — ожидаю облако');
     if (!snap.exists) return;
@@ -2766,11 +2859,11 @@
     spanEvents     = d.events     || [];
     recurringTasks = d.recurring  || [];
     inboxTasks     = d.inbox      || [];
-    localStorage.setItem('planner',            JSON.stringify(tasks));
-    localStorage.setItem('planner_priorities', JSON.stringify(priorities));
-    localStorage.setItem('planner_events',     JSON.stringify(spanEvents));
-    localStorage.setItem('planner_recurring',  JSON.stringify(recurringTasks));
-    localStorage.setItem('planner_inbox',      JSON.stringify(inboxTasks));
+    localStorage.setItem(cacheKey('planner'),            JSON.stringify(tasks));
+    localStorage.setItem(cacheKey('planner_priorities'), JSON.stringify(priorities));
+    localStorage.setItem(cacheKey('planner_events'),     JSON.stringify(spanEvents));
+    localStorage.setItem(cacheKey('planner_recurring'),  JSON.stringify(recurringTasks));
+    localStorage.setItem(cacheKey('planner_inbox'),      JSON.stringify(inboxTasks));
     renderAll();
   }, e => {
     taskCloudReady=false;
@@ -2778,7 +2871,37 @@
     setSyncStatus('Нет доступа к облаку — локальные данные', true);
   });
 
+  document.getElementById('secureBackup').addEventListener('click', async () => {
+    if (!isOwner()) return;
+    const button = document.getElementById('secureBackup');
+    button.disabled = true;
+    try {
+      const cloud = await readInitial();
+      if (!isOwner()) return;
+      const local = {};
+      for (const key of storageKeys) {
+        for (const name of [key, cacheKey(key)]) {
+          const value = localStorage.getItem(name);
+          if (value !== null) { try { local[name] = JSON.parse(value); } catch (_) { local[name] = value; } }
+        }
+      }
+      const payload = {exportedAt:new Date().toISOString(),cloud:{planner:cloud.planner.data(),dates:cloud.dates.data(),summary:cloud.summary.data()},local,current:{tasks,priorities,events:spanEvents,recurring:recurringTasks,inbox:inboxTasks,dates:dateRecords,summary:summaryEditor.value}};
+      const url = URL.createObjectURL(new Blob([JSON.stringify(payload,null,2)],{type:'application/json'}));
+      const a = document.createElement('a'); a.href=url; a.download='planner-backup-'+todayStr()+'.json'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url),1000);
+    } catch (_) { alert('Не удалось создать резервную копию. Проверь соединение и повтори.'); }
+    finally { button.disabled = false; }
+  });
+  document.getElementById('secureLogout').addEventListener('click', async () => {
+    if (syncTimer || taskWrites || taskWriteFailed || datesSaving || summarySaving || summaryDirty()) {
+      alert('Есть несохранённые изменения. Дождись сохранения или создай резервную копию перед выходом.'); return;
+    }
+    try { await auth.signOut(); clearSecureCache(); showGate('Сеанс завершён.'); location.reload(); }
+    catch (_) { alert('Не удалось выйти. Попробуй снова.'); }
+  });
+  setSyncStatus('Синхронизировано');
+  dateStatus('Даты синхронизированы');
   renderAll();
+  }
 </script>
 </body>
 </html>
